@@ -2190,10 +2190,15 @@ evolution_compare_vocabulary_and_bindings <- function(from_rel, to_rel) {
       \(q) !identical(before[[q]], after[[q]]),
       logical(1)
     ))
+    binding_workflows <- evolution_sorted_names(unique(c(
+      before$workflow,
+      after$workflow
+    )))
     if (target_changed) {
       bindings[[length(bindings) + 1L]] <- list(
         kind = "binding_retargeted",
         workflow = after$workflow,
+        workflows = binding_workflows,
         target = bid,
         compatibility = "review_required",
         from = before[c("workflow", "table", "field", "from", "to")],
@@ -2202,6 +2207,7 @@ evolution_compare_vocabulary_and_bindings <- function(from_rel, to_rel) {
       unsupported[[length(unsupported) + 1L]] <- list(
         code = "binding_retarget_not_data_equivalence",
         workflow = after$workflow,
+        workflows = binding_workflows,
         target = bid,
         reason = paste0(
           "Binding `",
@@ -2215,6 +2221,7 @@ evolution_compare_vocabulary_and_bindings <- function(from_rel, to_rel) {
       bindings[[length(bindings) + 1L]] <- list(
         kind = "binding_term_changed",
         workflow = after$workflow,
+        workflows = binding_workflows,
         target = bid,
         compatibility = "breaking",
         from = before[c("kind", "term")],
@@ -2225,6 +2232,7 @@ evolution_compare_vocabulary_and_bindings <- function(from_rel, to_rel) {
       bindings[[length(bindings) + 1L]] <- list(
         kind = "binding_qualifier_changed",
         workflow = after$workflow,
+        workflows = binding_workflows,
         target = bid,
         compatibility = "review_required",
         from = before[qual_fields],
@@ -2406,7 +2414,21 @@ evolution_compare_releases <- function(
 
 # Report affected artifacts, selections, and streams ---------------------------
 
-evolution_categories_for_workflows <- function(comparison, workflows) {
+evolution_item_workflows <- function(item) {
+  if (!is.null(item$workflows) && length(item$workflows)) {
+    return(as.character(item$workflows))
+  }
+  if (!is.null(item$workflow)) {
+    return(as.character(item$workflow))
+  }
+  character()
+}
+
+evolution_categories_for_workflows <- function(
+  comparison,
+  workflows,
+  include_all_bindings = FALSE
+) {
   categories <- c(
     "export_format",
     "build_provenance",
@@ -2421,12 +2443,16 @@ evolution_categories_for_workflows <- function(comparison, workflows) {
     if (!length(items)) {
       next
     }
-    wfs <- vapply(
+    if (identical(cat_name, "bindings") && isTRUE(include_all_bindings)) {
+      matched <- c(matched, cat_name)
+      next
+    }
+    has_match <- any(vapply(
       items,
-      \(x) if (is.null(x$workflow)) "" else x$workflow,
-      character(1)
-    )
-    if (any(wfs %in% workflows)) {
+      \(x) any(evolution_item_workflows(x) %in% workflows),
+      logical(1)
+    ))
+    if (has_match) {
       matched <- c(matched, cat_name)
     }
   }
@@ -2450,6 +2476,7 @@ evolution_evaluate_selection_impact <- function(
 
   matched_refs <- character()
   matched_workflows <- character()
+  include_all_bindings <- FALSE
 
   root_key <- evolution_ref_key(from_rel$root_ref)
   if (root_key %in% artifact_keys) {
@@ -2460,17 +2487,23 @@ evolution_evaluate_selection_impact <- function(
       names(to_rel$dictionaries),
       "shared-vocabulary"
     )
+    include_all_bindings <- TRUE
   }
-  for (shared_ref in list(
+  for (binding_shared_ref in list(
     from_rel$bindings_ref,
-    from_rel$vocabulary_ref,
     from_rel$context_ref
   )) {
-    k <- evolution_ref_key(shared_ref)
+    k <- evolution_ref_key(binding_shared_ref)
     if (k %in% artifact_keys) {
       matched_refs <- c(matched_refs, k)
       matched_workflows <- c(matched_workflows, "shared-vocabulary")
+      include_all_bindings <- TRUE
     }
+  }
+  vocab_key <- evolution_ref_key(from_rel$vocabulary_ref)
+  if (vocab_key %in% artifact_keys) {
+    matched_refs <- c(matched_refs, vocab_key)
+    matched_workflows <- c(matched_workflows, "shared-vocabulary")
   }
   for (wf in names(from_rel$dictionaries)) {
     d <- from_rel$dictionaries[[wf]]
@@ -2487,7 +2520,8 @@ evolution_evaluate_selection_impact <- function(
   matched_workflows <- evolution_sorted_names(unique(matched_workflows))
   categories <- evolution_categories_for_workflows(
     comparison,
-    matched_workflows
+    matched_workflows,
+    include_all_bindings = include_all_bindings
   )
   meaning_cats <- intersect(
     categories,

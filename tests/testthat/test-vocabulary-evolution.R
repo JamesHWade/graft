@@ -880,6 +880,85 @@ test_that("affected selection reporting separates affected, workflow-scoped, wit
     by_id_added[["stream:rill:preference:tone"]]$review_disposition,
     "unaffected"
   )
+
+  # Direct bindings/context dependencies match workflow binding changes, and a
+  # binding moving between workflows flags consumers of the original workflow.
+  v1_insp <- helpers$evolution_inspect_release(scenario$store, scenario$v1)
+  bindings_only_ref <- graft_save(
+    scenario$store,
+    "Consumer pinned directly to bindings",
+    id = "note:bindings-only",
+    dependencies = v1_insp$bindings_ref
+  )
+  context_only_ref <- graft_save(
+    scenario$store,
+    "Consumer pinned directly to context",
+    id = "note:context-only",
+    dependencies = v1_insp$context_ref
+  )
+  bindings_only_sel <- graft_select(scenario$store, bindings_only_ref)
+  context_only_sel <- graft_select(scenario$store, context_only_ref)
+
+  v1_move_dir <- evolution_copy_release_dir("v1")
+  b_move <- jsonlite::read_json(file.path(v1_move_dir, "bindings.json"))
+  b_move$release <- "urn:example:evolution:bindings:v1-binding-move"
+  idx <- which(
+    vapply(b_move$bindings, \(x) x$id, character(1)) == "rill:preference:id"
+  )
+  b_move$bindings[[
+    idx
+  ]]$dictionary <- "urn:example:evolution:dictionary:tempest-evidence:v1"
+  b_move$bindings[[idx]]$table <- "source"
+  b_move$bindings[[idx]]$field <- "title"
+  b_move$bindings[[idx]]$condition <- "moved-to-tempest"
+  jsonlite::write_json(
+    b_move,
+    file.path(v1_move_dir, "bindings.json"),
+    auto_unbox = TRUE,
+    pretty = TRUE
+  )
+  pub_move <- helpers$evolution_publish_release(
+    scenario$store,
+    v1_move_dir,
+    mode = "recorded"
+  )
+  cmp_move <- helpers$evolution_compare_releases(
+    scenario$store,
+    scenario$v1,
+    pub_move$release
+  )
+  aff_move <- helpers$evolution_affected_selections(
+    scenario$store,
+    cmp_move,
+    selections = list(
+      bindings_only = bindings_only_sel,
+      context_only = context_only_sel
+    )
+  )
+  by_id_move <- stats::setNames(
+    aff_move,
+    vapply(aff_move, \(x) x$entry_id, character(1))
+  )
+  expect_identical(
+    by_id_move[["selection:bindings_only"]]$review_disposition,
+    "review_required"
+  )
+  expect_contains(
+    by_id_move[["selection:bindings_only"]]$change_categories,
+    "bindings"
+  )
+  expect_identical(
+    by_id_move[["selection:context_only"]]$review_disposition,
+    "review_required"
+  )
+  expect_identical(
+    by_id_move[["stream:rill:preference:tone"]]$review_disposition,
+    "review_required"
+  )
+  expect_contains(
+    by_id_move[["stream:rill:preference:tone"]]$change_categories,
+    "bindings"
+  )
 })
 
 test_that("dictionary changes never grant access, bypass eligibility, or resurrect withdrawn or forgotten content", {
