@@ -193,7 +193,8 @@ test_that("PostgreSQL scope locks reject a competing writer until commit", {
   DBI::dbExecute(second, "SET LOCAL lock_timeout = '100ms'")
   expect_error(
     graft_store_postgres(second, "reader"),
-    "lock timeout"
+    "lock timeout",
+    class = "RPostgres_error_55P03"
   )
   DBI::dbRollback(second)
   DBI::dbCommit(connection)
