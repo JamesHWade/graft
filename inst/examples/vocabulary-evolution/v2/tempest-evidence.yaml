@@ -1,0 +1,169 @@
+$version: "0.1.0"
+$learn_more: https://data-dict.tidyverse.org/
+name: tempest-evidence
+label: Tempest research evidence
+description: Sources, pinned source revisions, narrative claims, and supporting evidence excerpts retained by a Tempest workflow.
+version:
+  number: "2.0.0"
+tables:
+  - name: source
+    label: Sources
+    description: Each row identifies one external source document.
+    columns:
+      - name: id
+        label: Source ID
+        description: Stable identifier for one source document.
+        type: string
+        constraints: [primary_key]
+        examples: ["source:paper-1", "source:paper-2"]
+      - name: uri
+        label: Canonical URI
+        description: Canonical URI for the source document.
+        type: string
+        constraints: [required]
+        examples:
+          - "https://example.org/papers/1"
+          - "https://example.org/papers/2"
+      - name: title
+        description: Human-readable title of the source document.
+        type: string
+        constraints: [required]
+        examples:
+          - "Pilot recovery summary"
+          - "Follow-up sensitivity report"
+      - name: access_notes
+        label: Access notes
+        description: Internal notes describing source handling restrictions.
+        type: string
+        examples:
+          - "Reviewer access only."
+          - "Data-use agreement required."
+      - name: created_at
+        description: UTC timestamp when the source record was recorded.
+        type: datetime
+        time_zone: UTC
+        range: [2026-01-01T00:00:00, 2026-12-31T23:59:59]
+
+  - name: source_revision
+    label: Source revisions
+    description: Each row identifies an immutable captured revision of one source document.
+    columns:
+      - name: id
+        label: Source revision ID
+        description: Stable identifier for an immutable source snapshot.
+        type: string
+        constraints: [primary_key]
+        examples: ["source-rev:001", "source-rev:002"]
+      - name: source_id
+        description: Parent logical source document.
+        type: string
+        constraints: [required, foreign_key]
+        examples: ["source:paper-1", "source:paper-2"]
+      - name: content_sha256
+        description: SHA-256 content digest of the captured source bytes.
+        type: string
+        constraints: [required]
+        examples: ["a1b2c3d4", "e5f6a7b8"]
+
+  - name: claim
+    label: Research claims
+    description: Each row records one narrative claim extracted during synthesis and optional review notes.
+    columns:
+      - name: id
+        label: Claim ID
+        description: Stable identifier for one research claim.
+        type: string
+        constraints: [primary_key]
+        examples: ["claim:001", "claim:002"]
+      - name: statement_text
+        description: Narrative statement of the research claim.
+        type: string
+        constraints: [required]
+        examples:
+          - "Synthetic pilot recovered 82 percent."
+          - "Synthetic pilot recovered 62 percent."
+      - name: confidence
+        description: Reviewer confidence score between zero and one.
+        type: number
+        examples: [0.5, 0.85]
+        range: [0, 1]
+      - name: status
+        description: Lifecycle status of the claim.
+        type: enum
+        constraints: [required]
+        values: [active, retracted, superseded, archived]
+      - name: primary_source_id
+        description: Primary source linked to the claim.
+        type: string
+        constraints: [required, foreign_key]
+        examples: ["source:paper-1", "source:paper-2"]
+      - name: review_notes
+        description: Optional reviewer note recorded during audit.
+        type: string
+        examples:
+          - "Verified against appendix table 2."
+          - "Updated after batch audit."
+    constraints:
+      - assert: confidence IS NULL OR (confidence >= 0 AND confidence <= 1)
+        description: Confidence scores stay inclusively between zero and one.
+    definitions:
+      - name: high_confidence
+        description: Claims meeting the stricter high-confidence review threshold.
+        expr: confidence >= 0.9
+      - name: mean_confidence
+        description: Average confidence score across claims.
+        expr: AVG(confidence)
+
+  - name: claim_evidence
+    label: Claim evidence
+    description: Each row links one claim to one supporting source excerpt.
+    columns:
+      - name: id
+        label: Evidence ID
+        description: Stable identifier for one evidence excerpt.
+        type: string
+        constraints: [primary_key]
+        examples: ["evidence:001", "evidence:002"]
+      - name: claim_id
+        description: Claim supported or contradicted by this excerpt.
+        type: string
+        constraints: [required, foreign_key]
+        examples: ["claim:001", "claim:002"]
+      - name: source_id
+        description: Pinned source revision containing the excerpt.
+        type: string
+        constraints: [required, foreign_key]
+        examples: ["source-rev:001", "source-rev:002"]
+      - name: support_type
+        description: Relationship between the excerpt and the claim.
+        type: enum
+        constraints: [required]
+        values: [supports, contradicts, mentions]
+      - name: evidence_excerpt
+        description: Supporting passage extracted from the source revision.
+        type: string
+        constraints: [required]
+        examples:
+          - "Recovery reached 82 percent in batch A."
+          - "Batch B recorded 62 percent recovery."
+      - name: page_number
+        description: Page label or page span where the excerpt appears.
+        type: string
+        examples: ["12", "12-14"]
+
+relationships:
+  - join: claim.primary_source_id = source.id
+    cardinality: many-to-one
+    description: Links each claim to its primary source.
+  - join: source_revision.source_id = source.id
+    cardinality: many-to-one
+    description: Links each captured source revision to its logical source document.
+  - join: claim_evidence.claim_id = claim.id
+    cardinality: many-to-one
+    description: Links each evidence row to its claim.
+  - join: claim_evidence.source_id = source_revision.id
+    cardinality: many-to-one
+    description: Links each evidence row to an immutable source revision.
+
+glossary:
+  evidence excerpt: Verbatim or normalized passage pinned to an immutable source revision locator.

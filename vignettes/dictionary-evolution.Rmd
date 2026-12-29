@@ -1,0 +1,267 @@
+---
+title: "Review data-dict evolution across an existing store"
+description: >
+  Compare pinned data-dict releases, separate CLI and export-format drift from
+  changes in meaning, report affected selections, and record reviewed
+  corrections without reinterpreting earlier results.
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Review data-dict evolution across an existing store}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+When a workflow revises a `data-dict` dictionary or shared vocabulary, existing
+artifact selections in a Graft store should stay readable under the exact
+contract that produced them. Reviewers still need a clear account of what
+changed, which selections depend on the earlier release, and what requires a
+new decision.
+
+This article walks through a runnable local example that combines two
+application shapes in one store: a Tempest evidence shape (`source`, `claim`,
+`claim_evidence`) and a Rill interpretation and preference shape
+(`document_anchor`, `interpretation`, `reader_preference`).
+
+## Supported Graft behavior vs proposed helpers
+
+Graft's exported API preserves bytes, selections, decisions, and pinned
+vocabulary releases. The evolution comparator and impact reporter used below
+live in the self-contained fixture at
+`inst/examples/vocabulary-evolution/evolution.R`; they are proposed host-side
+helpers built strictly on Graft's public API, not package exports.
+
+| Capability | Status | Owner |
+|---|---|---|
+| Save immutable artifacts, exact dependency selections, and append-only decision streams | Supported now | `graft` (`graft_save()`, `graft_select()`, `graft_accept()`, `graft_withdraw()`, `graft_recall()`, `graft_history()`, `graft_streams()`) |
+| Publish and reopen pinned `data-dict` vocabulary releases offline | Supported now | `graft` (`graft_publish_vocabulary()`, `graft_read_vocabulary()`) |
+| Schema validation, `export-spec` JSON, and expression type checking | Supported upstream | `data-dict` (pinned revision `0161d460b6eb70d337028f8eddbf2f443bcb8f67`) |
+| Compare retained releases across six change dimensions and report affected selections | Proposed fixture | `inst/examples/vocabulary-evolution/evolution.R` |
+| Actor authentication, access eligibility, approval policy, and permanent erasure | Application-owned | Host application |
+
+## Seed an existing store and publish a revised release
+
+The fixture helper uses the live `data-dict` CLI when `datadict` and its binary
+are available. When the binary is absent, it runs in `"recorded-fixture"` mode
+against recorded `export-spec` `0.1.0` JSON using only public `graft_save()`,
+`graft_select()`, and `graft_read_vocabulary()` calls, and labels that mode
+explicitly.
+
+```{r seed-store}
+library(graft)
+
+fixture_root <- system.file(
+  "examples",
+  "vocabulary-evolution",
+  package = "graft",
+  mustWork = TRUE
+)
+helpers <- new.env(parent = baseenv())
+sys.source(file.path(fixture_root, "evolution.R"), envir = helpers)
+
+store_path <- tempfile("graft-evolution-")
+scenario <- helpers$evolution_seed_application_store(
+  store_path,
+  fixture_root,
+  mode = "auto"
+)
+scenario$mode
+```
+
+The store now holds two vocabulary releases (`v1` and `v2`) and five streams:
+
+- `tempest:pilot`: accepted Tempest report, claim, evidence, and source bound
+  to `v1`.
+- `rill:interpretation:doc-1`: accepted Rill interpretation and anchor bound
+  to `v1`.
+- `rill:preference:tone`: accepted Rill reader preference bound specifically to
+  the `rill-reader` `v1` dictionary artifacts.
+- `rill:interpretation:withdrawn`: a Rill stream accepted under `v1` and later
+  withdrawn.
+- `project:general-note`: an independent note with no dependency on `v1`.
+
+Publishing `v2` neither coerces earlier artifacts nor records a new decision.
+
+## Classify changes without parsing expressions
+
+`evolution_compare_releases()` re-reads both releases through
+`graft_read_vocabulary()` and `graft_read()`, normalizes the upstream
+`export-spec` records and `graft-bindings/1` records, and separates changes
+into six dimensions plus an explicit `unsupported` list.
+
+```{r compare-releases}
+cmp <- helpers$evolution_compare_releases(
+  scenario$store,
+  scenario$v1,
+  scenario$v2,
+  from_cli_revision = scenario$v1_cli_revision,
+  to_cli_revision = scenario$v2_cli_revision
+)
+
+as.data.frame(cmp$summary)
+```
+
+Both releases used the same pinned CLI provenance and `export-spec` `0.1.0`
+format, so `build_provenance` and `export_format` are zero. Structural,
+metadata, expression, and binding changes stay separate:
+
+```{r change-table}
+changes <- helpers$evolution_change_table(cmp)
+changes[changes$dimension != "metadata", ]
+```
+
+The table above highlights four review boundaries:
+
+- `claim.review_notes`, the new `"archived"` value on `claim.status`,
+  `reader_preference.updated_note`, `source_revision`, and `document_snapshot`
+  are `additive`. In-place type changes (`claim_evidence.page_number` from
+  `number(ordinal)` to `string`; `interpretation.confidence_score` from
+  `number` to `enum`) and retargeted foreign keys (`claim_evidence.source_id`,
+  `interpretation.anchor_id`) are `breaking`.
+- `claim_evidence.excerpt` -> `evidence_excerpt` appears as a breaking removal
+  plus a breaking required addition under `structural`, and as a
+  `binding_retargeted` record under `bindings`. The comparator never infers a
+  lossless rename.
+- Removing `display: restricted` from `source.access_notes` (`direction =
+  "loosened"`) and adding it to `interpretation.summary` (`direction =
+  "tightened"`) are both marked `policy_sensitive` with `grants_access = FALSE`.
+- Edits to `claim$high_confidence` (`confidence >= 0.8` -> `confidence >= 0.9`),
+  `interpretation$tentative`, and the `claim` table constraint are recorded
+  under `expression` without parsing SQL or claiming semantic equivalence.
+
+Every comparison boundary that Graft refuses to guess appears explicitly in
+`unsupported`:
+
+```{r unsupported-items}
+unique(vapply(cmp$unsupported, \(x) x$code, character(1)))
+```
+
+## Separate CLI upgrades and export-format drift from meaning
+
+`data-dict` is an early preview (`0.0.3`), so a CLI upgrade can change the
+executable digest or `export-spec` JSON shape even when no dictionary YAML byte
+changed. Identifying each dictionary by its retained source bytes, retained
+export bytes, binary digest, and pinned CLI revision keeps those cases distinct.
+
+```{r cli-upgrade-isolation}
+v1_dir <- file.path(fixture_root, "v1")
+rebuilt <- helpers$evolution_publish_release(
+  scenario$store,
+  v1_dir,
+  mode = "recorded",
+  package_version = "0.2.0",
+  binary_sha256 = strrep("2", 64L),
+  cli_revision = "preview-upgrade-example"
+)
+cmp_rebuild <- helpers$evolution_compare_releases(
+  scenario$store,
+  scenario$v1,
+  rebuilt$release,
+  from_cli_revision = scenario$v1_cli_revision,
+  to_cli_revision = rebuilt$cli_revision
+)
+as.data.frame(cmp_rebuild$summary)
+```
+
+When the YAML source and resolved model stay identical, only
+`build_provenance` changes (`meaning_changed = FALSE`). If a future CLI changes
+`$version`, omits `$version`, or adds unrecognized keys, `export_format` and
+`unsupported` isolate that format drift rather than reporting false column
+removals.
+
+## Report affected selections and respect host policy
+
+`evolution_affected_selections()` reads stream heads with `graft_streams()` and
+selection closures with `graft_read_selection()`. It inspects artifact
+references only; it never calls `graft_recall()` or reads payload bytes on
+denied or forgotten streams.
+
+```{r affected-selections}
+affected <- helpers$evolution_affected_selections(scenario$store, cmp)
+helpers$evolution_impact_table(affected)
+```
+
+The table separates active, workflow-scoped, withdrawn, and unaffected streams:
+
+- `tempest:pilot` and `rill:interpretation:doc-1` depend on the `v1` release
+  root and require review.
+- `rill:preference:tone` depends directly on the `rill-reader` `v1` dictionary
+  artifacts, so it is scoped only to `rill-reader`.
+- `rill:interpretation:withdrawn` is reported as `withdrawn_historical_only`
+  with `current_consultation_eligible = FALSE`.
+- `project:general-note` does not depend on `v1` and remains `unaffected`.
+
+A dictionary change never grants access or resurrects forgotten or withdrawn
+content. Even though `v2` removed `display: restricted` from Tempest's
+`source.access_notes`, host ineligibility still blocks `graft_recall()`, and the
+withdrawn Rill stream stays withdrawn:
+
+```{r policy-boundary}
+reopened <- graft_store(store_path)
+
+tryCatch(
+  graft_recall(
+    reopened,
+    stream = "tempest:pilot",
+    purpose = "research-evidence",
+    eligible = FALSE
+  ),
+  graft_ineligible_error = function(e) conditionMessage(e)
+)
+
+graft_recall(
+  reopened,
+  stream = "rill:interpretation:withdrawn",
+  purpose = "reader-context",
+  eligible = TRUE
+)@status
+```
+
+Host applications can also pass their own exclusion policy for denied or
+forgotten streams before selection inspection:
+
+```{r host-policy-exclusion}
+filtered <- helpers$evolution_affected_selections(
+  reopened,
+  cmp,
+  policy = list(forgotten_streams = "rill:interpretation:doc-1")
+)
+helpers$evolution_impact_table(filtered)
+```
+
+This demonstrates host-side policy exclusion only; permanent storage erasure
+and backup admission remain separate application and operational concerns.
+
+## Record a reviewed correction without reinterpreting v1
+
+Reopening the store keeps the original `v1` vocabulary release and earlier
+Tempest and Rill records byte-for-byte intact. Moving `tempest:pilot` onto `v2`
+requires saving the revised artifacts and recording a new `graft_accept()` with
+`expected = scenario$decisions$tempest_v1`:
+
+```{r reviewed-correction}
+correction <- helpers$evolution_record_reviewed_correction(scenario)
+history <- graft_history(reopened, "tempest:pilot")
+vapply(history, \(d) paste0(d@sequence, ": ", d@key, " (", d@action, ")"), character(1))
+
+# Current consultation returns the reviewed v2 correction.
+graft_recall(
+  reopened,
+  stream = "tempest:pilot",
+  purpose = "research-evidence",
+  eligible = TRUE
+)@roots[[1L]]@data
+
+# Earlier v1 selection and vocabulary release remain unchanged and inspectable.
+old_selection <- graft_read_selection(reopened, history[[1L]]@selection)
+graft_read(reopened, old_selection@roots[[1L]])@data
+graft_read_vocabulary(reopened, scenario$v1)@bindings$release
+
+unlink(store_path, recursive = TRUE)
+```

@@ -1,0 +1,139 @@
+{
+  "format": "graft-bindings/1",
+  "release": "urn:example:evolution:bindings:v1",
+  "vocabulary": {
+    "release": "urn:example:evolution:vocabulary:v1",
+    "path": "vocabulary.json",
+    "sha256": "33e9185f46c417af00e2e1eaae6b5677421916f1e778eacb15f5980561a7a2d3"
+  },
+  "dictionaries": [
+    {
+      "id": "urn:example:evolution:dictionary:tempest-evidence:v1",
+      "workflow": "tempest-evidence",
+      "path": "tempest-evidence.yaml",
+      "sha256": "7650068f9b269ffb2ab6e270ef83cb3afb5c9e84ab6b02e28654787453e59ca3"
+    },
+    {
+      "id": "urn:example:evolution:dictionary:rill-reader:v1",
+      "workflow": "rill-reader",
+      "path": "rill-reader.yaml",
+      "sha256": "3824bb20e012b99ad92c19e8af118749c000c43c8961c7430de140672fa3c3e9"
+    }
+  ],
+  "bindings": [
+    {
+      "id": "tempest:claim:id",
+      "kind": "concept",
+      "dictionary": "urn:example:evolution:dictionary:tempest-evidence:v1",
+      "table": "claim",
+      "field": "id",
+      "term": "urn:example:evolution:claim",
+      "scope": "tempest",
+      "grain": "one claim row",
+      "condition": "reviewed-pilot"
+    },
+    {
+      "id": "tempest:claim:source",
+      "kind": "concept",
+      "dictionary": "urn:example:evolution:dictionary:tempest-evidence:v1",
+      "table": "claim",
+      "field": "primary_source_id",
+      "term": "urn:example:evolution:source-document",
+      "scope": "tempest",
+      "grain": "one claim row",
+      "condition": "reviewed-pilot"
+    },
+    {
+      "id": "tempest:claim-from-source",
+      "kind": "relationship",
+      "dictionary": "urn:example:evolution:dictionary:tempest-evidence:v1",
+      "table": "claim",
+      "from": "id",
+      "to": "primary_source_id",
+      "term": "urn:example:evolution:claim-from-source",
+      "scope": "tempest",
+      "grain": "one claim row",
+      "condition": "reviewed-pilot"
+    },
+    {
+      "id": "tempest:evidence:excerpt",
+      "kind": "concept",
+      "dictionary": "urn:example:evolution:dictionary:tempest-evidence:v1",
+      "table": "claim_evidence",
+      "field": "excerpt",
+      "term": "urn:example:evolution:evidence-excerpt",
+      "scope": "tempest",
+      "grain": "one evidence excerpt",
+      "condition": "reviewed-pilot"
+    },
+    {
+      "id": "rill:interpretation:id",
+      "kind": "concept",
+      "dictionary": "urn:example:evolution:dictionary:rill-reader:v1",
+      "table": "interpretation",
+      "field": "id",
+      "term": "urn:example:evolution:interpretation",
+      "scope": "rill",
+      "grain": "one reader interpretation",
+      "condition": "live-anchor"
+    },
+    {
+      "id": "rill:interpretation:anchor",
+      "kind": "concept",
+      "dictionary": "urn:example:evolution:dictionary:rill-reader:v1",
+      "table": "interpretation",
+      "field": "anchor_id",
+      "term": "urn:example:evolution:source-document",
+      "scope": "rill",
+      "grain": "one reader interpretation",
+      "condition": "live-anchor"
+    },
+    {
+      "id": "rill:interpretation-anchors-document",
+      "kind": "relationship",
+      "dictionary": "urn:example:evolution:dictionary:rill-reader:v1",
+      "table": "interpretation",
+      "from": "id",
+      "to": "anchor_id",
+      "term": "urn:example:evolution:interpretation-anchors-document",
+      "scope": "rill",
+      "grain": "one reader interpretation",
+      "condition": "live-anchor"
+    },
+    {
+      "id": "rill:preference:id",
+      "kind": "concept",
+      "dictionary": "urn:example:evolution:dictionary:rill-reader:v1",
+      "table": "reader_preference",
+      "field": "id",
+      "term": "urn:example:evolution:preference",
+      "scope": "rill",
+      "grain": "one reader preference",
+      "condition": "reader-owned"
+    }
+  ],
+  "assertions": [
+    {
+      "id": "assertion:tempest:1",
+      "subject": "tempest:claim:001",
+      "predicate": "urn:example:evolution:claim-from-source",
+      "object": "tempest:source:paper-1",
+      "source": "urn:example:evolution:review:pilot-v1",
+      "status": "accepted",
+      "negated": false,
+      "time": "2026-11-01",
+      "scope": "tempest"
+    },
+    {
+      "id": "assertion:rill:1",
+      "subject": "rill:interpretation:retracted-1",
+      "predicate": "urn:example:evolution:interpretation-anchors-document",
+      "object": "rill:anchor:doc-1:p4",
+      "source": "urn:example:evolution:review:reader-v1",
+      "status": "retracted",
+      "negated": true,
+      "time": "2026-11-02",
+      "scope": "rill"
+    }
+  ]
+}

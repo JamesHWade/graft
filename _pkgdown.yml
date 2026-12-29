@@ -27,6 +27,7 @@ articles:
     contents:
       - persistent-artifacts
       - shared-vocabulary
+      - dictionary-evolution
       - recall-evaluation
 reference:
   - title: Store and save

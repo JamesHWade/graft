@@ -1,0 +1,572 @@
+{
+  "fixture_notice": "Offline fixture exports shaped like data-dict export-spec 0.1.0 at commit 0161d460b6eb70d337028f8eddbf2f443bcb8f67. Not a live CLI execution.",
+  "package_version": "0.1.0",
+  "binary_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "cli_revision": "0161d460b6eb70d337028f8eddbf2f443bcb8f67",
+  "dictionaries": {
+    "urn:example:evolution:dictionary:tempest-evidence:v2": {
+      "$version": "0.1.0",
+      "name": "tempest-evidence",
+      "label": "Tempest research evidence",
+      "description": "Sources, pinned source revisions, narrative claims, and supporting evidence excerpts retained by a Tempest workflow.",
+      "learn_more": "https://data-dict.tidyverse.org/",
+      "version": {
+        "number": "2.0.0"
+      },
+      "tables": [
+        {
+          "name": "source",
+          "label": "Sources",
+          "description": "Each row identifies one external source document.",
+          "columns": [
+            {
+              "name": "id",
+              "label": "Source ID",
+              "description": "Stable identifier for one source document.",
+              "type": "string",
+              "constraints": ["primary_key", "unique", "required"],
+              "referenced_by": [
+                {"table": "claim", "column": "primary_source_id"},
+                {"table": "source_revision", "column": "source_id"}
+              ],
+              "examples": ["source:paper-1", "source:paper-2"]
+            },
+            {
+              "name": "uri",
+              "label": "Canonical URI",
+              "description": "Canonical URI for the source document.",
+              "type": "string",
+              "constraints": ["required"],
+              "examples": [
+                "https://example.org/papers/1",
+                "https://example.org/papers/2"
+              ]
+            },
+            {
+              "name": "title",
+              "description": "Human-readable title of the source document.",
+              "type": "string",
+              "constraints": ["required"],
+              "examples": [
+                "Pilot recovery summary",
+                "Follow-up sensitivity report"
+              ]
+            },
+            {
+              "name": "access_notes",
+              "label": "Access notes",
+              "description": "Internal notes describing source handling restrictions.",
+              "type": "string",
+              "examples": [
+                "Reviewer access only.",
+                "Data-use agreement required."
+              ]
+            },
+            {
+              "name": "created_at",
+              "description": "UTC timestamp when the source record was recorded.",
+              "type": "datetime",
+              "time_zone": "UTC",
+              "range": {
+                "min": "2026-01-01T00:00:00",
+                "max": "2026-12-31T23:59:59"
+              }
+            }
+          ]
+        },
+        {
+          "name": "source_revision",
+          "label": "Source revisions",
+          "description": "Each row identifies an immutable captured revision of one source document.",
+          "columns": [
+            {
+              "name": "id",
+              "label": "Source revision ID",
+              "description": "Stable identifier for an immutable source snapshot.",
+              "type": "string",
+              "constraints": ["primary_key", "unique", "required"],
+              "referenced_by": [
+                {"table": "claim_evidence", "column": "source_id"}
+              ],
+              "examples": ["source-rev:001", "source-rev:002"]
+            },
+            {
+              "name": "source_id",
+              "description": "Parent logical source document.",
+              "type": "string",
+              "constraints": ["foreign_key", "required"],
+              "references": {"table": "source", "column": "id"},
+              "examples": ["source:paper-1", "source:paper-2"]
+            },
+            {
+              "name": "content_sha256",
+              "description": "SHA-256 content digest of the captured source bytes.",
+              "type": "string",
+              "constraints": ["required"],
+              "examples": ["a1b2c3d4", "e5f6a7b8"]
+            }
+          ]
+        },
+        {
+          "name": "claim",
+          "label": "Research claims",
+          "description": "Each row records one narrative claim extracted during synthesis and optional review notes.",
+          "columns": [
+            {
+              "name": "id",
+              "label": "Claim ID",
+              "description": "Stable identifier for one research claim.",
+              "type": "string",
+              "constraints": ["primary_key", "unique", "required"],
+              "referenced_by": [
+                {"table": "claim_evidence", "column": "claim_id"}
+              ],
+              "examples": ["claim:001", "claim:002"]
+            },
+            {
+              "name": "statement_text",
+              "description": "Narrative statement of the research claim.",
+              "type": "string",
+              "constraints": ["required"],
+              "examples": [
+                "Synthetic pilot recovered 82 percent.",
+                "Synthetic pilot recovered 62 percent."
+              ]
+            },
+            {
+              "name": "confidence",
+              "description": "Reviewer confidence score between zero and one.",
+              "type": "number",
+              "range": {"min": 0, "max": 1},
+              "examples": [0.5, 0.85]
+            },
+            {
+              "name": "status",
+              "description": "Lifecycle status of the claim.",
+              "type": "enum",
+              "constraints": ["required"],
+              "values": ["active", "retracted", "superseded", "archived"]
+            },
+            {
+              "name": "primary_source_id",
+              "description": "Primary source linked to the claim.",
+              "type": "string",
+              "constraints": ["foreign_key", "required"],
+              "references": {"table": "source", "column": "id"},
+              "examples": ["source:paper-1", "source:paper-2"]
+            },
+            {
+              "name": "review_notes",
+              "description": "Optional reviewer note recorded during audit.",
+              "type": "string",
+              "examples": [
+                "Verified against appendix table 2.",
+                "Updated after batch audit."
+              ]
+            }
+          ],
+          "constraints": [
+            {
+              "expression": "confidence IS NULL OR (confidence >= 0 AND confidence <= 1)",
+              "description": "Confidence scores stay inclusively between zero and one.",
+              "columns": ["confidence"],
+              "translations": [
+                {
+                  "target": "SQL(duckdb)",
+                  "code": "\"confidence\" IS NULL OR (\"confidence\" >= 0 AND \"confidence\" <= 1)"
+                }
+              ]
+            }
+          ],
+          "definitions": [
+            {
+              "name": "high_confidence",
+              "description": "Claims meeting the stricter high-confidence review threshold.",
+              "expression": "confidence >= 0.9",
+              "kind": "filter",
+              "type": "boolean",
+              "columns": ["confidence"],
+              "translations": [
+                {
+                  "target": "SQL(duckdb)",
+                  "code": "\"confidence\" >= 0.9"
+                },
+                {
+                  "target": "R(tidyverse)",
+                  "code": "confidence >= 0.9"
+                }
+              ]
+            },
+            {
+              "name": "mean_confidence",
+              "description": "Average confidence score across claims.",
+              "expression": "AVG(confidence)",
+              "kind": "metric",
+              "type": "number",
+              "columns": ["confidence"],
+              "translations": [
+                {
+                  "target": "SQL(duckdb)",
+                  "code": "avg(\"confidence\")"
+                },
+                {
+                  "target": "R(tidyverse)",
+                  "code": "mean(confidence, na.rm = TRUE)",
+                  "notes": ["R returns NaN for empty or all-missing inputs."]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "claim_evidence",
+          "label": "Claim evidence",
+          "description": "Each row links one claim to one supporting source excerpt.",
+          "columns": [
+            {
+              "name": "id",
+              "label": "Evidence ID",
+              "description": "Stable identifier for one evidence excerpt.",
+              "type": "string",
+              "constraints": ["primary_key", "unique", "required"],
+              "examples": ["evidence:001", "evidence:002"]
+            },
+            {
+              "name": "claim_id",
+              "description": "Claim supported or contradicted by this excerpt.",
+              "type": "string",
+              "constraints": ["foreign_key", "required"],
+              "references": {"table": "claim", "column": "id"},
+              "examples": ["claim:001", "claim:002"]
+            },
+            {
+              "name": "source_id",
+              "description": "Pinned source revision containing the excerpt.",
+              "type": "string",
+              "constraints": ["foreign_key", "required"],
+              "references": {"table": "source_revision", "column": "id"},
+              "examples": ["source-rev:001", "source-rev:002"]
+            },
+            {
+              "name": "support_type",
+              "description": "Relationship between the excerpt and the claim.",
+              "type": "enum",
+              "constraints": ["required"],
+              "values": ["supports", "contradicts", "mentions"]
+            },
+            {
+              "name": "evidence_excerpt",
+              "description": "Supporting passage extracted from the source revision.",
+              "type": "string",
+              "constraints": ["required"],
+              "examples": [
+                "Recovery reached 82 percent in batch A.",
+                "Batch B recorded 62 percent recovery."
+              ]
+            },
+            {
+              "name": "page_number",
+              "description": "Page label or page span where the excerpt appears.",
+              "type": "string",
+              "examples": ["12", "12-14"]
+            }
+          ]
+        }
+      ],
+      "relationships": [
+        {
+          "description": "Links each claim to its primary source.",
+          "cardinality": "many-to-one",
+          "declared_cardinality": "many-to-one",
+          "pairs": [
+            {
+              "left": {"table": "claim", "column": "primary_source_id"},
+              "right": {"table": "source", "column": "id"}
+            }
+          ],
+          "join": "claim.primary_source_id = source.id"
+        },
+        {
+          "description": "Links each captured source revision to its logical source document.",
+          "cardinality": "many-to-one",
+          "declared_cardinality": "many-to-one",
+          "pairs": [
+            {
+              "left": {"table": "source_revision", "column": "source_id"},
+              "right": {"table": "source", "column": "id"}
+            }
+          ],
+          "join": "source_revision.source_id = source.id"
+        },
+        {
+          "description": "Links each evidence row to its claim.",
+          "cardinality": "many-to-one",
+          "declared_cardinality": "many-to-one",
+          "pairs": [
+            {
+              "left": {"table": "claim_evidence", "column": "claim_id"},
+              "right": {"table": "claim", "column": "id"}
+            }
+          ],
+          "join": "claim_evidence.claim_id = claim.id"
+        },
+        {
+          "description": "Links each evidence row to an immutable source revision.",
+          "cardinality": "many-to-one",
+          "declared_cardinality": "many-to-one",
+          "pairs": [
+            {
+              "left": {"table": "claim_evidence", "column": "source_id"},
+              "right": {"table": "source_revision", "column": "id"}
+            }
+          ],
+          "join": "claim_evidence.source_id = source_revision.id"
+        }
+      ],
+      "glossary": [
+        {
+          "term": "evidence excerpt",
+          "definition": "Verbatim or normalized passage pinned to an immutable source revision locator."
+        }
+      ]
+    },
+    "urn:example:evolution:dictionary:rill-reader:v2": {
+      "$version": "0.1.0",
+      "name": "rill-reader",
+      "label": "Rill reader interpretations and preferences",
+      "description": "Document anchors, pinned document snapshots, reader interpretations, and reader preferences maintained by a Rill workflow.",
+      "learn_more": "https://data-dict.tidyverse.org/",
+      "version": {
+        "number": "2.0.0"
+      },
+      "tables": [
+        {
+          "name": "document_anchor",
+          "label": "Document anchors",
+          "description": "Each row identifies an immutable document anchor.",
+          "columns": [
+            {
+              "name": "id",
+              "label": "Anchor ID",
+              "description": "Stable identifier for an immutable document anchor.",
+              "type": "string",
+              "constraints": ["primary_key", "unique", "required"],
+              "referenced_by": [
+                {"table": "document_snapshot", "column": "anchor_id"}
+              ],
+              "examples": ["anchor:doc-1:p4", "anchor:doc-2:p9"]
+            },
+            {
+              "name": "document_uri",
+              "description": "Canonical document URI.",
+              "type": "string",
+              "constraints": ["required"],
+              "examples": [
+                "https://example.org/docs/1",
+                "https://example.org/docs/2"
+              ]
+            },
+            {
+              "name": "locator",
+              "description": "Exact locator inside the document.",
+              "type": "string",
+              "constraints": ["required"],
+              "examples": ["section:methods/p2", "page:9"]
+            },
+            {
+              "name": "private_note",
+              "description": "Private reader annotation kept restricted from default display.",
+              "display": "restricted",
+              "type": "string",
+              "examples": [
+                "Personal reading reminder.",
+                "Follow up privately."
+              ]
+            }
+          ]
+        },
+        {
+          "name": "document_snapshot",
+          "label": "Document snapshots",
+          "description": "Each row identifies an exact captured snapshot of one document anchor.",
+          "columns": [
+            {
+              "name": "id",
+              "label": "Snapshot ID",
+              "description": "Stable identifier for a pinned document snapshot.",
+              "type": "string",
+              "constraints": ["primary_key", "unique", "required"],
+              "referenced_by": [
+                {"table": "interpretation", "column": "anchor_id"}
+              ],
+              "examples": ["snapshot:doc-1:v1", "snapshot:doc-2:v1"]
+            },
+            {
+              "name": "anchor_id",
+              "description": "Anchor captured in the snapshot.",
+              "type": "string",
+              "constraints": ["foreign_key", "required"],
+              "references": {"table": "document_anchor", "column": "id"},
+              "examples": ["anchor:doc-1:p4", "anchor:doc-2:p9"]
+            },
+            {
+              "name": "snapshot_sha256",
+              "description": "SHA-256 digest of the anchored document snapshot.",
+              "type": "string",
+              "constraints": ["required"],
+              "examples": ["11223344", "55667788"]
+            }
+          ]
+        },
+        {
+          "name": "interpretation",
+          "label": "Reader interpretations",
+          "description": "Each row records one reader interpretation linked to a pinned document snapshot.",
+          "columns": [
+            {
+              "name": "id",
+              "label": "Interpretation ID",
+              "description": "Stable identifier for one reader interpretation.",
+              "type": "string",
+              "constraints": ["primary_key", "unique", "required"],
+              "examples": ["interp:001", "interp:002"]
+            },
+            {
+              "name": "anchor_id",
+              "description": "Pinned document snapshot backing the interpretation.",
+              "type": "string",
+              "constraints": ["foreign_key", "required"],
+              "references": {"table": "document_snapshot", "column": "id"},
+              "examples": ["snapshot:doc-1:v1", "snapshot:doc-2:v1"]
+            },
+            {
+              "name": "summary",
+              "description": "Concise reader interpretation of the anchored passage.",
+              "display": "restricted",
+              "type": "string",
+              "constraints": ["required"],
+              "examples": [
+                "Sample size limits subgroup inference.",
+                "Assumes constant baseline risk."
+              ]
+            },
+            {
+              "name": "stance",
+              "description": "Interpretive stance recorded by the reader.",
+              "type": "enum",
+              "constraints": ["required"],
+              "values": ["hypothesis", "summary", "critique"]
+            },
+            {
+              "name": "confidence_score",
+              "description": "Categorical confidence tier attached to the interpretation.",
+              "type": "enum",
+              "values": ["low", "medium", "high"]
+            }
+          ],
+          "definitions": [
+            {
+              "name": "tentative",
+              "description": "Interpretations marked as hypotheses or critiques needing review.",
+              "expression": "stance = 'hypothesis' OR stance = 'critique'",
+              "kind": "filter",
+              "type": "boolean",
+              "columns": ["stance"],
+              "translations": [
+                {
+                  "target": "SQL(duckdb)",
+                  "code": "\"stance\" = 'hypothesis' OR \"stance\" = 'critique'"
+                },
+                {
+                  "target": "R(tidyverse)",
+                  "code": "stance == \"hypothesis\" | stance == \"critique\""
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "reader_preference",
+          "label": "Reader preferences",
+          "description": "Each row records an explicit reader preference without requiring a document source.",
+          "columns": [
+            {
+              "name": "id",
+              "label": "Preference ID",
+              "description": "Stable identifier for one reader preference.",
+              "type": "string",
+              "constraints": ["primary_key", "unique", "required"],
+              "examples": ["pref:tone", "pref:citation-style"]
+            },
+            {
+              "name": "topic",
+              "description": "Subject area governed by the preference.",
+              "type": "string",
+              "constraints": ["required"],
+              "examples": ["explanation-depth", "citation-format"]
+            },
+            {
+              "name": "preference_text",
+              "description": "Explicit reader preference statement.",
+              "type": "string",
+              "constraints": ["required"],
+              "examples": [
+                "Show units beside every number.",
+                "Keep summaries under 150 words."
+              ]
+            },
+            {
+              "name": "visibility",
+              "description": "Reader-selected visibility label.",
+              "display": "restricted",
+              "type": "enum",
+              "constraints": ["required"],
+              "values": ["private", "shared"]
+            },
+            {
+              "name": "active",
+              "description": "Whether the reader currently considers the preference active.",
+              "type": "boolean",
+              "constraints": ["required"]
+            },
+            {
+              "name": "updated_note",
+              "description": "Optional note explaining why the preference was updated.",
+              "type": "string",
+              "examples": [
+                "Adjusted for technical briefs.",
+                "Confirmed for quarterly reviews."
+              ]
+            }
+          ]
+        }
+      ],
+      "relationships": [
+        {
+          "description": "Links each document snapshot to its document anchor.",
+          "cardinality": "many-to-one",
+          "declared_cardinality": "many-to-one",
+          "pairs": [
+            {
+              "left": {"table": "document_snapshot", "column": "anchor_id"},
+              "right": {"table": "document_anchor", "column": "id"}
+            }
+          ],
+          "join": "document_snapshot.anchor_id = document_anchor.id"
+        },
+        {
+          "description": "Links each interpretation to its pinned document snapshot.",
+          "cardinality": "many-to-one",
+          "declared_cardinality": "many-to-one",
+          "pairs": [
+            {
+              "left": {"table": "interpretation", "column": "anchor_id"},
+              "right": {"table": "document_snapshot", "column": "id"}
+            }
+          ],
+          "join": "interpretation.anchor_id = document_snapshot.id"
+        }
+      ]
+    }
+  }
+}

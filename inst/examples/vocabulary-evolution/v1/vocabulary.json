@@ -1,0 +1,64 @@
+{
+  "format": "graft-vocabulary/1",
+  "release": "urn:example:evolution:vocabulary:v1",
+  "terms": [
+    {
+      "id": "urn:example:evolution:source-document",
+      "kind": "concept",
+      "definition": "A referenced source document or pinned document anchor.",
+      "aliases": [
+        "source",
+        "document-anchor"
+      ]
+    },
+    {
+      "id": "urn:example:evolution:claim",
+      "kind": "concept",
+      "definition": "A narrative research claim produced during synthesis.",
+      "aliases": [
+        "claim",
+        "statement"
+      ]
+    },
+    {
+      "id": "urn:example:evolution:evidence-excerpt",
+      "kind": "concept",
+      "definition": "A verbatim or normalized passage supporting or contradicting a claim.",
+      "aliases": [
+        "excerpt"
+      ]
+    },
+    {
+      "id": "urn:example:evolution:interpretation",
+      "kind": "concept",
+      "definition": "A reader-authored interpretation anchored to a source passage.",
+      "aliases": [
+        "interpretation"
+      ]
+    },
+    {
+      "id": "urn:example:evolution:preference",
+      "kind": "concept",
+      "definition": "A reader-owned preference that guides presentation or review.",
+      "aliases": [
+        "preference"
+      ]
+    },
+    {
+      "id": "urn:example:evolution:claim-from-source",
+      "kind": "relationship",
+      "definition": "Links a claim to the primary source document it cites.",
+      "aliases": [],
+      "domain": "urn:example:evolution:claim",
+      "range": "urn:example:evolution:source-document"
+    },
+    {
+      "id": "urn:example:evolution:interpretation-anchors-document",
+      "kind": "relationship",
+      "definition": "Links a reader interpretation to its anchored document identity.",
+      "aliases": [],
+      "domain": "urn:example:evolution:interpretation",
+      "range": "urn:example:evolution:source-document"
+    }
+  ]
+}
