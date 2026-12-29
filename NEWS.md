@@ -1,5 +1,6 @@
 # graft 0.0.0.9000
 
+* Added a reviewable `data-dict` evolution design specification, Tempest/Rill public-interface fixture (`inst/examples/vocabulary-evolution`), tests, and runnable article separating structural, metadata, expression, binding, export-format, and build-provenance changes (#39).
 * Added a runnable project-memory Shiny example (`inst/examples/project-memory`) and an offline `vitals::Task` recall evaluation article (#41, #112).
 * Initial development version providing persistent immutable artifacts, exact dependency selections, host review decisions, bounded agent recall, and shared vocabulary releases.
 * `graft_accept()`, `graft_withdraw()`, `graft_recall()`, `graft_history()`, and `graft_streams()` record and inspect append-only host review decisions with predecessor checks and idempotent request keys.

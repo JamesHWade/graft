@@ -1,0 +1,67 @@
+{
+  "format": "graft-vocabulary/1",
+  "release": "urn:example:evolution:vocabulary:v2",
+  "terms": [
+    {
+      "id": "urn:example:evolution:source-document",
+      "kind": "concept",
+      "definition": "A referenced source document, captured source revision, or pinned document snapshot.",
+      "aliases": [
+        "source",
+        "document-anchor",
+        "document-snapshot"
+      ]
+    },
+    {
+      "id": "urn:example:evolution:claim",
+      "kind": "concept",
+      "definition": "A narrative research claim produced during synthesis.",
+      "aliases": [
+        "claim",
+        "statement"
+      ]
+    },
+    {
+      "id": "urn:example:evolution:evidence-excerpt",
+      "kind": "concept",
+      "definition": "A verbatim or normalized passage supporting or contradicting a claim.",
+      "aliases": [
+        "excerpt",
+        "evidence-excerpt"
+      ]
+    },
+    {
+      "id": "urn:example:evolution:interpretation",
+      "kind": "concept",
+      "definition": "A reader-authored interpretation pinned to an immutable document snapshot.",
+      "aliases": [
+        "interpretation",
+        "reading-note"
+      ]
+    },
+    {
+      "id": "urn:example:evolution:preference",
+      "kind": "concept",
+      "definition": "A reader-owned preference that guides presentation or review.",
+      "aliases": [
+        "preference"
+      ]
+    },
+    {
+      "id": "urn:example:evolution:claim-from-source",
+      "kind": "relationship",
+      "definition": "Links a claim to the primary source document it cites.",
+      "aliases": [],
+      "domain": "urn:example:evolution:claim",
+      "range": "urn:example:evolution:source-document"
+    },
+    {
+      "id": "urn:example:evolution:interpretation-anchors-document",
+      "kind": "relationship",
+      "definition": "Links a reader interpretation to its anchored document identity.",
+      "aliases": [],
+      "domain": "urn:example:evolution:interpretation",
+      "range": "urn:example:evolution:source-document"
+    }
+  ]
+}
