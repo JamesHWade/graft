@@ -1137,6 +1137,25 @@ test_that("normalized comparisons ignore JSON key order and unordered constraint
     vapply(cmp$export_format, \(x) x$kind, character(1)),
     "export_output_changed_for_identical_source"
   )
+
+  # Reordering JSON keys inside qualified assertions produces zero binding diff.
+  b_reordered <- jsonlite::read_json(file.path(v1_dir, "bindings.json"))
+  b_reordered$assertions <- lapply(b_reordered$assertions, rev)
+  jsonlite::write_json(
+    b_reordered,
+    file.path(v1_dir, "bindings.json"),
+    auto_unbox = TRUE,
+    pretty = TRUE
+  )
+  pub_c <- helpers$evolution_publish_release(store, v1_dir, mode = "recorded")
+  cmp_c <- helpers$evolution_compare_releases(
+    store,
+    pub_a$release,
+    pub_c$release
+  )
+  expect_length(cmp_c$bindings, 0L)
+  expect_length(cmp_c$export_format, 0L)
+  expect_identical(cmp_c$summary$meaning_changed, FALSE)
 })
 
 test_that("live pinned data-dict CLI validates, exports, and classifies v1 -> v2 evolution", {

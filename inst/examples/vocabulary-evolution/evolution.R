@@ -1176,7 +1176,11 @@ evolution_normalize_column <- function(col) {
     list()
   } else {
     fnames <- vapply(col$fields, \(f) f$name, character(1))
-    stats::setNames(lapply(col$fields, evolution_normalize_column), fnames)
+    ord <- order(fnames, method = "radix")
+    stats::setNames(
+      lapply(col$fields[ord], evolution_normalize_column),
+      fnames[ord]
+    )
   }
   list(
     name = col$name,
@@ -1467,7 +1471,10 @@ evolution_compare_dictionary <- function(from_dict, to_dict) {
   ) ||
     !identical(from_dict$binary_sha256, to_dict$binary_sha256) ||
     !identical(from_dict$cli_revision, to_dict$cli_revision) ||
-    !identical(from_dict$evidence, to_dict$evidence)
+    !identical(
+      evolution_canonical_value(from_dict$evidence),
+      evolution_canonical_value(to_dict$evidence)
+    )
 
   if (prov_changed) {
     provenance[[length(provenance) + 1L]] <- list(
@@ -2242,7 +2249,8 @@ evolution_compare_vocabulary_and_bindings <- function(from_rel, to_rel) {
     if (!length(xs)) {
       return(list())
     }
-    stats::setNames(xs, vapply(xs, \(a) a$id, character(1)))
+    canonical <- lapply(xs, evolution_canonical_value)
+    stats::setNames(canonical, vapply(canonical, \(a) a$id, character(1)))
   }
   fa <- index_assertions(from_rel$bindings$assertions)
   ta <- index_assertions(to_rel$bindings$assertions)
