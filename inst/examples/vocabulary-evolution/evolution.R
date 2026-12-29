@@ -329,11 +329,7 @@ evolution_publish_release <- function(
     return(list(
       release = release,
       mode = "live-cli",
-      cli_revision = if (is.null(cli_revision)) {
-        EVOLUTION_PINNED_CLI_REVISION
-      } else {
-        cli_revision
-      }
+      cli_revision = cli_revision
     ))
   }
   evolution_publish_recorded_release(
@@ -2310,6 +2306,48 @@ evolution_release_summary_record <- function(inspected) {
   )
 }
 
+evolution_collect_dictionary_format_issues <- function(dict, release_side) {
+  wf <- dict$workflow
+  export_format <- list()
+  unsupported <- list()
+  for (issue in dict$format$issues) {
+    entry <- c(
+      list(kind = issue$code, workflow = wf, release_side = release_side),
+      issue[setdiff(names(issue), "code")]
+    )
+    export_format[[length(export_format) + 1L]] <- entry
+    if (identical(issue$code, "format_unknown_keys")) {
+      unsupported[[length(unsupported) + 1L]] <- list(
+        code = "export_format_unknown_keys",
+        workflow = wf,
+        target = issue$location,
+        reason = paste0(
+          issue$detail,
+          "; unrecognized keys are reported under export_format and not ",
+          "interpreted as dictionary meaning."
+        )
+      )
+    }
+  }
+  if (!isTRUE(dict$format$supported)) {
+    unsupported[[length(unsupported) + 1L]] <- list(
+      code = "export_format_changed",
+      workflow = wf,
+      target = wf,
+      reason = paste0(
+        "Dictionary `",
+        wf,
+        "` on the `",
+        release_side,
+        "` release has an unsupported or malformed export format (`",
+        as.character(evolution_or(dict$export_format_version, "<missing>")),
+        "`)."
+      )
+    )
+  }
+  list(export_format = export_format, unsupported = unsupported)
+}
+
 evolution_compare_releases <- function(
   store,
   from_release,
@@ -2340,6 +2378,12 @@ evolution_compare_releases <- function(
   to_wfs <- evolution_sorted_names(names(to_rel$dictionaries))
 
   for (wf in evolution_sorted_names(setdiff(to_wfs, from_wfs))) {
+    fmt <- evolution_collect_dictionary_format_issues(
+      to_rel$dictionaries[[wf]],
+      release_side = "to"
+    )
+    export_format <- c(export_format, fmt$export_format)
+    unsupported <- c(unsupported, fmt$unsupported)
     structural[[length(structural) + 1L]] <- list(
       kind = "workflow_dictionary_added",
       workflow = wf,
@@ -2349,6 +2393,12 @@ evolution_compare_releases <- function(
     )
   }
   for (wf in evolution_sorted_names(setdiff(from_wfs, to_wfs))) {
+    fmt <- evolution_collect_dictionary_format_issues(
+      from_rel$dictionaries[[wf]],
+      release_side = "from"
+    )
+    export_format <- c(export_format, fmt$export_format)
+    unsupported <- c(unsupported, fmt$unsupported)
     structural[[length(structural) + 1L]] <- list(
       kind = "workflow_dictionary_removed",
       workflow = wf,

@@ -53,6 +53,25 @@ test_that("evolution fixtures match sibling digests and recorded publication mat
   expect_identical(pub_recorded$mode, "recorded-fixture")
   expect_identical(pub_recorded$release@selection@id, pub_public@selection@id)
   expect_identical(pub_recorded$release, pub_public)
+
+  # Live mode leaves `cli_revision` unknown (NULL) unless explicitly supplied.
+  pub_live_unverified <- helpers$evolution_publish_release(
+    store_public,
+    v1_dir,
+    mode = "live"
+  )
+  expect_identical(pub_live_unverified$mode, "live-cli")
+  expect_null(pub_live_unverified$cli_revision)
+  pub_live_verified <- helpers$evolution_publish_release(
+    store_public,
+    v1_dir,
+    mode = "live",
+    cli_revision = helpers$EVOLUTION_PINNED_CLI_REVISION
+  )
+  expect_identical(
+    pub_live_verified$cli_revision,
+    helpers$EVOLUTION_PINNED_CLI_REVISION
+  )
 })
 
 test_that("Tempest evidence evolution classifies structural, display, expression, reference, and metadata changes separately", {
@@ -878,6 +897,54 @@ test_that("affected selection reporting separates affected, workflow-scoped, wit
   )
   expect_identical(
     by_id_added[["stream:rill:preference:tone"]]$review_disposition,
+    "unaffected"
+  )
+
+  # An added workflow with an unsupported export `$version` triggers
+  # `format_review_required` for whole-release selections.
+  rec_added_bad <- rec_added
+  rec_added_bad$dictionaries[[
+    "urn:example:evolution:dictionary:audit-log:v1"
+  ]][["$version"]] <- "0.2.0"
+  jsonlite::write_json(
+    rec_added_bad,
+    file.path(v1_added_dir, "recorded-exports.json"),
+    auto_unbox = TRUE,
+    pretty = TRUE
+  )
+  pub_added_bad <- helpers$evolution_publish_release(
+    scenario$store,
+    v1_added_dir,
+    mode = "recorded"
+  )
+  cmp_added_bad <- helpers$evolution_compare_releases(
+    scenario$store,
+    scenario$v1,
+    pub_added_bad$release
+  )
+  expect_identical(cmp_added_bad$summary$format_changed, TRUE)
+  expect_contains(
+    vapply(cmp_added_bad$export_format, \(x) x$kind, character(1)),
+    "format_unsupported_version"
+  )
+  expect_contains(
+    vapply(cmp_added_bad$unsupported, \(x) x$code, character(1)),
+    "export_format_changed"
+  )
+  aff_added_bad <- helpers$evolution_affected_selections(
+    scenario$store,
+    cmp_added_bad
+  )
+  by_id_added_bad <- stats::setNames(
+    aff_added_bad,
+    vapply(aff_added_bad, \(x) x$entry_id, character(1))
+  )
+  expect_identical(
+    by_id_added_bad[["stream:tempest:pilot"]]$review_disposition,
+    "format_review_required"
+  )
+  expect_identical(
+    by_id_added_bad[["stream:rill:preference:tone"]]$review_disposition,
     "unaffected"
   )
 
