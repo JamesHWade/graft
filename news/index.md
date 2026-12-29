@@ -2,6 +2,12 @@
 
 ## graft 0.0.0.9000
 
+- Added a reviewable `data-dict` evolution design specification,
+  Tempest/Rill public-interface fixture
+  (`inst/examples/vocabulary-evolution`), tests, and runnable article
+  separating structural, metadata, expression, binding, export-format,
+  and build-provenance changes
+  ([\#39](https://github.com/JamesHWade/graft/issues/39)).
 - Added a runnable project-memory Shiny example
   (`inst/examples/project-memory`) and an offline
   [`vitals::Task`](https://vitals.tidyverse.org/reference/Task.html)

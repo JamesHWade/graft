@@ -51,6 +51,7 @@
     <li><h6 class="dropdown-header" data-toc-skip>Guides</h6></li>
     <li><a class="dropdown-item" href="../articles/persistent-artifacts.html">Persist artifacts and PostgreSQL scopes</a></li>
     <li><a class="dropdown-item" href="../articles/shared-vocabulary.html">Share vocabulary across data-dict workflows</a></li>
+    <li><a class="dropdown-item" href="../articles/dictionary-evolution.html">Review data-dict evolution across an existing store</a></li>
     <li><a class="dropdown-item" href="../articles/recall-evaluation.html">Evaluate recall with vitals and scans</a></li>
   </ul>
 </li>
@@ -253,6 +254,9 @@ current use check are needed.</p>
 <span><span class="va">next_release</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/graft_publish_vocabulary.html">graft_publish_vocabulary</a></span><span class="op">(</span><span class="va">store</span>, <span class="va">next_path</span><span class="op">)</span></span>
 <span><span class="va">original</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/graft_read_vocabulary.html">graft_read_vocabulary</a></span><span class="op">(</span><span class="va">store</span>, <span class="va">release</span><span class="op">)</span></span>
 <span><span class="va">updated</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/graft_read_vocabulary.html">graft_read_vocabulary</a></span><span class="op">(</span><span class="va">store</span>, <span class="va">next_release</span><span class="op">)</span></span></code></pre></div>
+<p>To classify structural, metadata, expression, binding, and
+producer/format changes between two releases and report affected
+selections across a store, see <a href="dictionary-evolution.html">Review data-dict evolution</a>.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

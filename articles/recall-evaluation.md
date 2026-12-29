@@ -58,10 +58,10 @@ extra claims are not accepted.
 task <- graft_recall_eval_task(fixture)
 task$eval(view = FALSE)
 #> ℹ Solving
-#> ✔ Solving [2s]
+#> ✔ Solving [2.3s]
 #> 
 #> ℹ Scoring
-#> ✔ Scoring [323ms]
+#> ✔ Scoring [333ms]
 #> 
 samples <- task$get_samples()
 samples[, c("case", "result", "score")]

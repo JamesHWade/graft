@@ -356,6 +356,13 @@ Typed store handles and immutable return values.
   Publish pinned concepts, relationships, qualified data-dict bindings,
   and Commons-compatible Markdown context as immutable Graft releases.
 
+- [Review data-dict evolution across an existing
+  store](https://jameshwade.github.io/graft/articles/dictionary-evolution.md):
+
+  Compare pinned data-dict releases, separate CLI and export-format
+  drift from changes in meaning, report affected selections, and record
+  reviewed corrections without reinterpreting earlier results.
+
 - [Evaluate recall with vitals and
   scans](https://jameshwade.github.io/graft/articles/recall-evaluation.md):
 

@@ -144,3 +144,8 @@ next_release <- graft_publish_vocabulary(store, next_path)
 original <- graft_read_vocabulary(store, release)
 updated <- graft_read_vocabulary(store, next_release)
 ```
+
+To classify structural, metadata, expression, binding, and
+producer/format changes between two releases and report affected
+selections across a store, see [Review data-dict
+evolution](https://jameshwade.github.io/graft/articles/dictionary-evolution.md).

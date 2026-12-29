@@ -25,6 +25,7 @@
     <li><h6 class="dropdown-header" data-toc-skip>Guides</h6></li>
     <li><a class="dropdown-item" href="../articles/persistent-artifacts.html">Persist artifacts and PostgreSQL scopes</a></li>
     <li><a class="dropdown-item" href="../articles/shared-vocabulary.html">Share vocabulary across data-dict workflows</a></li>
+    <li><a class="dropdown-item" href="../articles/dictionary-evolution.html">Review data-dict evolution across an existing store</a></li>
     <li><a class="dropdown-item" href="../articles/recall-evaluation.html">Evaluate recall with vitals and scans</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
@@ -51,7 +52,8 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.0.0.9000" id="graft-0009000">graft 0.0.0.9000<a class="anchor" aria-label="anchor" href="#graft-0009000"></a></h2>
-<ul><li>Added a runnable project-memory Shiny example (<code>inst/examples/project-memory</code>) and an offline <code><a href="https://vitals.tidyverse.org/reference/Task.html" class="external-link">vitals::Task</a></code> recall evaluation article (<a href="https://github.com/JamesHWade/graft/issues/41" class="external-link">#41</a>, <a href="https://github.com/JamesHWade/graft/issues/112" class="external-link">#112</a>).</li>
+<ul><li>Added a reviewable <code>data-dict</code> evolution design specification, Tempest/Rill public-interface fixture (<code>inst/examples/vocabulary-evolution</code>), tests, and runnable article separating structural, metadata, expression, binding, export-format, and build-provenance changes (<a href="https://github.com/JamesHWade/graft/issues/39" class="external-link">#39</a>).</li>
+<li>Added a runnable project-memory Shiny example (<code>inst/examples/project-memory</code>) and an offline <code><a href="https://vitals.tidyverse.org/reference/Task.html" class="external-link">vitals::Task</a></code> recall evaluation article (<a href="https://github.com/JamesHWade/graft/issues/41" class="external-link">#41</a>, <a href="https://github.com/JamesHWade/graft/issues/112" class="external-link">#112</a>).</li>
 <li>Initial development version providing persistent immutable artifacts, exact dependency selections, host review decisions, bounded agent recall, and shared vocabulary releases.</li>
 <li>
 <code><a href="../reference/graft_accept.html">graft_accept()</a></code>, <code><a href="../reference/graft_withdraw.html">graft_withdraw()</a></code>, <code><a href="../reference/graft_recall.html">graft_recall()</a></code>, <code><a href="../reference/graft_history.html">graft_history()</a></code>, and <code><a href="../reference/graft_streams.html">graft_streams()</a></code> record and inspect append-only host review decisions with predecessor checks and idempotent request keys.</li>
