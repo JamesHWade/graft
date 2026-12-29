@@ -537,6 +537,39 @@ test_that("CLI rebuilds and export-format changes stay separate from changes in 
     "export_format_changed"
   )
   expect_length(cmp_profile$structural, 0L)
+
+  # Case E: Same `$version` (0.1.0), but a translation drops/renames `target`.
+  reshaped_trans <- recorded$dictionaries[[
+    "urn:example:evolution:dictionary:tempest-evidence:v1"
+  ]]
+  reshaped_trans$tables[[2L]]$definitions[[1L]]$translations[[
+    1L
+  ]]$target <- NULL
+  reshaped_trans$tables[[2L]]$definitions[[1L]]$translations[[
+    1L
+  ]]$dialect <- "SQL(duckdb)"
+  reshaped_pub <- helpers$evolution_publish_release(
+    store,
+    v1_dir,
+    mode = "recorded",
+    export_overrides = list("tempest-evidence" = reshaped_trans),
+    binary_sha256 = strrep("6", 64L)
+  )
+  cmp_reshaped <- helpers$evolution_compare_releases(
+    store,
+    old_pub$release,
+    reshaped_pub$release
+  )
+  expect_contains(
+    vapply(cmp_reshaped$export_format, \(x) x$kind, character(1)),
+    c("format_shape_changed", "format_unknown_keys")
+  )
+  expect_contains(
+    vapply(cmp_reshaped$unsupported, \(x) x$code, character(1)),
+    "export_format_changed"
+  )
+  expect_length(cmp_reshaped$structural, 0L)
+  expect_length(cmp_reshaped$expression, 0L)
 })
 
 test_that("reopening preserves v1 bytes without coercion and reviewed corrections keep earlier results intact", {
@@ -755,6 +788,97 @@ test_that("affected selection reporting separates affected, workflow-scoped, wit
   expect_identical(
     by_id_t[["stream:tempest:pilot"]]$review_disposition,
     "review_required"
+  )
+
+  # Adding only a new workflow dictionary affects whole-release selections while
+  # leaving direct single-dictionary selections unaffected.
+  v1_added_dir <- evolution_copy_release_dir("v1")
+  extra_yaml <- file.path(v1_added_dir, "audit-log.yaml")
+  writeLines(
+    c(
+      '$version: "0.1.0"',
+      "$learn_more: https://data-dict.tidyverse.org/",
+      "name: audit-log",
+      'version: {number: "1.0.0"}',
+      "tables:",
+      "  - name: audit_event",
+      "    columns:",
+      "      - name: id",
+      "        type: string",
+      "        constraints: [primary_key]",
+      '        examples: ["evt:1", "evt:2"]'
+    ),
+    extra_yaml
+  )
+  b_added <- jsonlite::read_json(file.path(v1_added_dir, "bindings.json"))
+  b_added$release <- "urn:example:evolution:bindings:v1-plus-audit"
+  b_added$dictionaries <- c(
+    b_added$dictionaries,
+    list(list(
+      id = "urn:example:evolution:dictionary:audit-log:v1",
+      workflow = "audit-log",
+      path = "audit-log.yaml",
+      sha256 = digest::digest(file = extra_yaml, algo = "sha256")
+    ))
+  )
+  jsonlite::write_json(
+    b_added,
+    file.path(v1_added_dir, "bindings.json"),
+    auto_unbox = TRUE,
+    pretty = TRUE
+  )
+  rec_added <- jsonlite::read_json(
+    file.path(v1_added_dir, "recorded-exports.json"),
+    simplifyVector = FALSE
+  )
+  rec_added$dictionaries[[
+    "urn:example:evolution:dictionary:audit-log:v1"
+  ]] <- list(
+    `$version` = "0.1.0",
+    name = "audit-log",
+    version = list(number = "1.0.0"),
+    tables = list(list(
+      name = "audit_event",
+      columns = list(list(
+        name = "id",
+        type = "string",
+        constraints = list("primary_key", "unique", "required"),
+        examples = list("evt:1", "evt:2")
+      ))
+    ))
+  )
+  jsonlite::write_json(
+    rec_added,
+    file.path(v1_added_dir, "recorded-exports.json"),
+    auto_unbox = TRUE,
+    pretty = TRUE
+  )
+  pub_added <- helpers$evolution_publish_release(
+    scenario$store,
+    v1_added_dir,
+    mode = "recorded"
+  )
+  cmp_added <- helpers$evolution_compare_releases(
+    scenario$store,
+    scenario$v1,
+    pub_added$release
+  )
+  aff_added <- helpers$evolution_affected_selections(scenario$store, cmp_added)
+  by_id_added <- stats::setNames(
+    aff_added,
+    vapply(aff_added, \(x) x$entry_id, character(1))
+  )
+  expect_identical(
+    by_id_added[["stream:tempest:pilot"]]$review_disposition,
+    "review_required"
+  )
+  expect_contains(
+    by_id_added[["stream:tempest:pilot"]]$matched_workflows,
+    "audit-log"
+  )
+  expect_identical(
+    by_id_added[["stream:rill:preference:tone"]]$review_disposition,
+    "unaffected"
   )
 })
 

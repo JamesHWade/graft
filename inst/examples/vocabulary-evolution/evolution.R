@@ -504,6 +504,44 @@ evolution_check_keys <- function(x, allowed, location) {
   ))
 }
 
+evolution_is_string_array <- function(x) {
+  evolution_is_array(x) &&
+    all(vapply(x, evolution_is_scalar_text, logical(1)))
+}
+
+evolution_is_column_ref <- function(x) {
+  evolution_is_object(x) &&
+    setequal(names(x), c("table", "column")) &&
+    evolution_is_scalar_text(x$table) &&
+    evolution_is_scalar_text(x$column)
+}
+
+evolution_check_translation_format <- function(item, location) {
+  issues <- evolution_check_keys(
+    item,
+    EVOLUTION_EXPORT_KEYS$translation,
+    location
+  )
+  if (!evolution_is_object(item)) {
+    return(issues)
+  }
+  if (!evolution_is_scalar_text(item$target)) {
+    issues[[length(issues) + 1L]] <- list(
+      code = "format_shape_changed",
+      location = paste0(location, "$target"),
+      detail = "Translation `target` must be a nonempty string."
+    )
+  }
+  if (!is.null(item$notes) && !evolution_is_string_array(item$notes)) {
+    issues[[length(issues) + 1L]] <- list(
+      code = "format_shape_changed",
+      location = paste0(location, "$notes"),
+      detail = "Translation `notes` must be an array of strings."
+    )
+  }
+  issues
+}
+
 evolution_check_assertion_format <- function(item, location) {
   issues <- evolution_check_keys(
     item,
@@ -520,6 +558,15 @@ evolution_check_assertion_format <- function(item, location) {
       detail = "Assertion `expression` must be a nonempty string."
     )
   }
+  for (field in c("notes", "columns", "definitions")) {
+    if (!is.null(item[[field]]) && !evolution_is_string_array(item[[field]])) {
+      issues[[length(issues) + 1L]] <- list(
+        code = "format_shape_changed",
+        location = paste0(location, "$", field),
+        detail = paste0("Assertion `", field, "` must be an array of strings.")
+      )
+    }
+  }
   if (!is.null(item$translations)) {
     if (!evolution_is_array(item$translations)) {
       issues[[length(issues) + 1L]] <- list(
@@ -531,9 +578,8 @@ evolution_check_assertion_format <- function(item, location) {
       for (k in seq_along(item$translations)) {
         issues <- c(
           issues,
-          evolution_check_keys(
+          evolution_check_translation_format(
             item$translations[[k]],
-            EVOLUTION_EXPORT_KEYS$translation,
             paste0(location, "$translations[", k, "]")
           )
         )
@@ -548,6 +594,13 @@ evolution_check_column_format <- function(col, location) {
   if (!evolution_is_object(col)) {
     return(issues)
   }
+  if (!evolution_is_scalar_text(col$name)) {
+    issues[[length(issues) + 1L]] <- list(
+      code = "format_shape_changed",
+      location = paste0(location, "$name"),
+      detail = "Column `name` must be a nonempty string."
+    )
+  }
   if (!is.null(col$profile)) {
     issues[[length(issues) + 1L]] <- list(
       code = "format_profile_data_present",
@@ -555,27 +608,45 @@ evolution_check_column_format <- function(col, location) {
       detail = "Column contains export-data profile output rather than pure export-spec."
     )
   }
-  if (!is.null(col$constraints)) {
-    valid_strings <- evolution_is_array(col$constraints) &&
-      all(vapply(col$constraints, evolution_is_scalar_text, logical(1)))
-    if (!valid_strings) {
+  if (
+    !is.null(col$constraints) && !evolution_is_string_array(col$constraints)
+  ) {
+    issues[[length(issues) + 1L]] <- list(
+      code = "format_shape_changed",
+      location = paste0(location, "$constraints"),
+      detail = "Column `constraints` must be an array of constraint strings."
+    )
+  }
+  if (!is.null(col$references) && !evolution_is_column_ref(col$references)) {
+    issues[[length(issues) + 1L]] <- list(
+      code = "format_shape_changed",
+      location = paste0(location, "$references"),
+      detail = "Column `references` must be a {table, column} object."
+    )
+  }
+  if (!is.null(col$referenced_by)) {
+    valid_refs <- evolution_is_array(col$referenced_by) &&
+      all(vapply(col$referenced_by, evolution_is_column_ref, logical(1)))
+    if (!valid_refs) {
       issues[[length(issues) + 1L]] <- list(
         code = "format_shape_changed",
-        location = paste0(location, "$constraints"),
-        detail = "Column `constraints` must be an array of constraint strings."
+        location = paste0(location, "$referenced_by"),
+        detail = "Column `referenced_by` must be an array of {table, column} objects."
       )
     }
   }
-  if (!is.null(col$references)) {
-    valid_ref <- evolution_is_object(col$references) &&
-      setequal(names(col$references), c("table", "column")) &&
-      evolution_is_scalar_text(col$references$table) &&
-      evolution_is_scalar_text(col$references$column)
-    if (!valid_ref) {
+  if (!is.null(col$values)) {
+    valid_values <- evolution_is_array(col$values) &&
+      all(vapply(
+        col$values,
+        \(v) is.atomic(v) && length(v) == 1L && !is.na(v),
+        logical(1)
+      ))
+    if (!valid_values) {
       issues[[length(issues) + 1L]] <- list(
         code = "format_shape_changed",
-        location = paste0(location, "$references"),
-        detail = "Column `references` must be a {table, column} object."
+        location = paste0(location, "$values"),
+        detail = "Column `values` must be an array of scalar values."
       )
     }
   }
@@ -732,6 +803,38 @@ evolution_check_export_format <- function(model, workflow) {
               issues,
               evolution_check_keys(def, EVOLUTION_EXPORT_KEYS$definition, dloc)
             )
+            if (evolution_is_object(def)) {
+              if (!evolution_is_scalar_text(def$name)) {
+                issues[[length(issues) + 1L]] <- list(
+                  code = "format_shape_changed",
+                  location = paste0(dloc, "$name"),
+                  detail = "Definition `name` must be a nonempty string."
+                )
+              }
+              if (!evolution_is_scalar_text(def$expression)) {
+                issues[[length(issues) + 1L]] <- list(
+                  code = "format_shape_changed",
+                  location = paste0(dloc, "$expression"),
+                  detail = "Definition `expression` must be a nonempty string."
+                )
+              }
+              for (field in c("notes", "columns", "definitions")) {
+                if (
+                  !is.null(def[[field]]) &&
+                    !evolution_is_string_array(def[[field]])
+                ) {
+                  issues[[length(issues) + 1L]] <- list(
+                    code = "format_shape_changed",
+                    location = paste0(dloc, "$", field),
+                    detail = paste0(
+                      "Definition `",
+                      field,
+                      "` must be an array of strings."
+                    )
+                  )
+                }
+              }
+            }
             if (evolution_is_object(def) && !is.null(def$translations)) {
               if (!evolution_is_array(def$translations)) {
                 issues[[length(issues) + 1L]] <- list(
@@ -743,9 +846,8 @@ evolution_check_export_format <- function(model, workflow) {
                 for (m in seq_along(def$translations)) {
                   issues <- c(
                     issues,
-                    evolution_check_keys(
+                    evolution_check_translation_format(
                       def$translations[[m]],
-                      EVOLUTION_EXPORT_KEYS$translation,
                       paste0(dloc, "$translations[", m, "]")
                     )
                   )
@@ -767,14 +869,65 @@ evolution_check_export_format <- function(model, workflow) {
       )
     } else {
       for (i in seq_along(model$relationships)) {
+        rel <- model$relationships[[i]]
+        rloc <- paste0(workflow, "$relationships[", i, "]")
         issues <- c(
           issues,
           evolution_check_keys(
-            model$relationships[[i]],
+            rel,
             EVOLUTION_EXPORT_KEYS$relationship,
-            paste0(workflow, "$relationships[", i, "]")
+            rloc
           )
         )
+        if (!evolution_is_object(rel)) {
+          next
+        }
+        valid_pairs <- evolution_is_array(rel$pairs) &&
+          length(rel$pairs) > 0L &&
+          all(vapply(
+            rel$pairs,
+            \(p) {
+              evolution_is_object(p) &&
+                evolution_is_column_ref(p$left) &&
+                evolution_is_column_ref(p$right)
+            },
+            logical(1)
+          ))
+        if (!valid_pairs) {
+          issues[[length(issues) + 1L]] <- list(
+            code = "format_shape_changed",
+            location = paste0(rloc, "$pairs"),
+            detail = "Relationship `pairs` must be a nonempty array of {left, right} column references."
+          )
+        }
+        if (!is.null(rel$aliases)) {
+          valid_aliases <- evolution_is_array(rel$aliases) &&
+            all(vapply(
+              rel$aliases,
+              \(a) {
+                evolution_is_object(a) &&
+                  evolution_is_scalar_text(a$name) &&
+                  evolution_is_scalar_text(a$table)
+              },
+              logical(1)
+            ))
+          if (!valid_aliases) {
+            issues[[length(issues) + 1L]] <- list(
+              code = "format_shape_changed",
+              location = paste0(rloc, "$aliases"),
+              detail = "Relationship `aliases` must be an array of {name, table} objects."
+            )
+          }
+        }
+        if (
+          !is.null(rel$conflicts) && !evolution_is_string_array(rel$conflicts)
+        ) {
+          issues[[length(issues) + 1L]] <- list(
+            code = "format_shape_changed",
+            location = paste0(rloc, "$conflicts"),
+            detail = "Relationship `conflicts` must be an array of strings."
+          )
+        }
       }
     }
   }
@@ -788,14 +941,27 @@ evolution_check_export_format <- function(model, workflow) {
       )
     } else {
       for (i in seq_along(model$glossary)) {
+        entry <- model$glossary[[i]]
+        gloc <- paste0(workflow, "$glossary[", i, "]")
         issues <- c(
           issues,
           evolution_check_keys(
-            model$glossary[[i]],
+            entry,
             EVOLUTION_EXPORT_KEYS$glossary,
-            paste0(workflow, "$glossary[", i, "]")
+            gloc
           )
         )
+        if (
+          evolution_is_object(entry) &&
+            (!evolution_is_scalar_text(entry$term) ||
+              !evolution_is_scalar_text(entry$definition))
+        ) {
+          issues[[length(issues) + 1L]] <- list(
+            code = "format_shape_changed",
+            location = gloc,
+            detail = "Glossary entries must contain nonempty string `term` and `definition`."
+          )
+        }
       }
     }
   }
@@ -2277,6 +2443,7 @@ evolution_evaluate_selection_impact <- function(
   policy = NULL
 ) {
   from_rel <- comparison$from_inspected
+  to_rel <- comparison$to_inspected
   artifacts <- S7::prop(selection, "artifacts")
   artifact_keys <- vapply(artifacts, evolution_ref_key, character(1))
   roots <- vapply(S7::prop(selection, "roots"), evolution_ref_key, character(1))
@@ -2290,6 +2457,7 @@ evolution_evaluate_selection_impact <- function(
     matched_workflows <- c(
       matched_workflows,
       names(from_rel$dictionaries),
+      names(to_rel$dictionaries),
       "shared-vocabulary"
     )
   }
